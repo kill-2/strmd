@@ -11,36 +11,27 @@ import (
 )
 
 func main() {
-	var income *os.File
-	if len(os.Args) > 1 {
-		f, err := os.Open(os.Args[1])
-		if err != nil {
-			panic(err)
-		}
-		income = f
-		defer f.Close()
-	} else {
-		income = os.Stdin
-	}
-
 	var (
 		mtx sync.Mutex
 		md  string
 	)
-	ch := make(chan struct{})
+	eof := make(chan struct{})
 	go func() {
-		scanner := bufio.NewScanner(income)
-		content := ""
-		for scanner.Scan() {
-			content += scanner.Text()
-			content += "\n"
-			time.Sleep(time.Millisecond * 300)
-			out, _ := glamour.Render(content, "dracula")
+		whole := ""
+		cols, _ := liveterm.GetTermSize()
+		renderer, _ := glamour.NewTermRenderer(
+			glamour.WithPreservedNewLines(),
+			glamour.WithWordWrap(cols/3*2),
+			glamour.WithStylePath("dracula"),
+		)
+		for fragment := range read() {
+			whole += fragment
+			out, _ := renderer.Render(whole)
 			mtx.Lock()
 			md = out
 			mtx.Unlock()
 		}
-		close(ch)
+		close(eof)
 	}()
 
 	liveterm.RefreshInterval = 50 * time.Millisecond
@@ -53,6 +44,33 @@ func main() {
 	})
 
 	liveterm.Start()
-	<-ch
+	<-eof
 	liveterm.Stop(false)
+}
+
+func read() chan string {
+	ch := make(chan string)
+
+	go func() {
+		var income *os.File
+		if len(os.Args) > 1 {
+			f, err := os.Open(os.Args[1])
+			if err != nil {
+				panic(err)
+			}
+			income = f
+			defer f.Close()
+		} else {
+			income = os.Stdin
+		}
+
+		defer close(ch)
+
+		scanner := bufio.NewScanner(income)
+		for scanner.Scan() {
+			ch <- scanner.Text() + "\n"
+		}
+	}()
+
+	return ch
 }
