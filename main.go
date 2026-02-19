@@ -4,23 +4,45 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"sync"
-	"time"
+	"strings"
 
 	"github.com/charmbracelet/glamour"
 	"github.com/hekmon/liveterm/v2"
+	"github.com/muesli/termenv"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/text"
 )
 
-func main() {
-	var (
-		mtx sync.Mutex
-		md  string
-	)
+type console struct {
+	output     *termenv.Output
+	linesCount int
+	newed      bool
+}
 
+func Access() *console {
+	output := termenv.NewOutput(os.Stdout)
+	return &console{output: output}
+}
+
+func (c *console) Update(str string) {
+	c.output.ClearLines(c.linesCount)
+	c.linesCount = strings.Count(str, "\n")
+	c.output.WriteString(str)
+}
+
+func (c *console) New() {
+	c.output = termenv.NewOutput(os.Stdout)
+	c.linesCount = 0
+	if c.newed {
+		c.output.CursorUp(1)
+
+	}
+	c.newed = true
+}
+
+func main() {
 	newBlock := make(chan struct{})
-	oldBlock := make(chan struct{})
+	newContent := make(chan string)
 	eof := make(chan struct{})
 
 	go func() {
@@ -47,45 +69,22 @@ func main() {
 				nodeCount = currNodeCount
 				block = fragment
 				newBlock <- struct{}{}
-				<-oldBlock
 			}
 
 			out, _ := renderer.Render(block)
-			mtx.Lock()
-			md = out
-			mtx.Unlock()
+			newContent <- out
 		}
 		close(eof)
 	}()
 
-	livetermStart := func() {
-		liveterm.RefreshInterval = 50 * time.Millisecond
-		liveterm.Output = os.Stdout
-		liveterm.SetMultiLinesUpdateFx(func() []string {
-			mtx.Lock()
-			rt := md
-			mtx.Unlock()
-			return []string{rt}
-		})
-
-		liveterm.Start()
-	}
-
-	livetermStop := func() {
-		liveterm.ForceUpdate()
-		liveterm.Stop(false)
-	}
-
-	livetermStart()
-
+	c := Access()
 	for {
 		select {
+		case content := <-newContent:
+			c.Update(content)
 		case <-newBlock:
-			livetermStop()
-			livetermStart()
-			oldBlock <- struct{}{}
+			c.New()
 		case <-eof:
-			livetermStop()
 			return
 		}
 	}

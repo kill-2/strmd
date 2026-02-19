@@ -5,6 +5,8 @@ go 1.24.0
 require (
 	github.com/charmbracelet/glamour v0.10.0
 	github.com/hekmon/liveterm/v2 v2.6.1
+	github.com/muesli/termenv v0.16.0
+	github.com/yuin/goldmark v1.7.8
 )
 
 require (
@@ -26,10 +28,8 @@ require (
 	github.com/microcosm-cc/bluemonday v1.0.27 // indirect
 	github.com/muesli/ansi v0.0.0-20230316100256-276c6243b2f6 // indirect
 	github.com/muesli/reflow v0.3.0 // indirect
-	github.com/muesli/termenv v0.16.0 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
-	github.com/yuin/goldmark v1.7.8 // indirect
 	github.com/yuin/goldmark-emoji v1.0.5 // indirect
 	golang.org/x/net v0.33.0 // indirect
 	golang.org/x/sys v0.40.0 // indirect
