@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/glamour"
-	"github.com/hekmon/liveterm/v2"
 	"github.com/muesli/termenv"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/text"
@@ -18,18 +17,18 @@ type console struct {
 	newed      bool
 }
 
-func AccessConsole() *console {
+func accessConsole() *console {
 	output := termenv.NewOutput(os.Stdout)
 	return &console{output: output}
 }
 
-func (c *console) Update(str string) {
+func (c *console) update(str string) {
 	c.output.ClearLines(c.linesCount)
 	c.linesCount = strings.Count(str, "\n")
 	c.output.WriteString(str)
 }
 
-func (c *console) New() {
+func (c *console) moveOn() {
 	c.output = termenv.NewOutput(os.Stdout)
 	c.linesCount = 0
 	if c.newed {
@@ -44,19 +43,21 @@ func Print(income chan string) {
 	newContent := make(chan string)
 	eof := make(chan struct{})
 
+	console := accessConsole()
+
+	cols, _ := console.Size()
+	renderer, _ := glamour.NewTermRenderer(
+		glamour.WithPreservedNewLines(),
+		glamour.WithWordWrap(cols/3*2),
+		glamour.WithStylePath("dracula"),
+	)
+
+	parser := goldmark.DefaultParser()
+
 	go func() {
 		nodeCount := 0
 		whole := ""
 		block := ""
-
-		cols, _ := liveterm.GetTermSize()
-		renderer, _ := glamour.NewTermRenderer(
-			glamour.WithPreservedNewLines(),
-			glamour.WithWordWrap(cols/3*2),
-			glamour.WithStylePath("dracula"),
-		)
-
-		parser := goldmark.DefaultParser()
 
 		for fragment := range flatten(income) {
 			whole += fragment
@@ -76,13 +77,12 @@ func Print(income chan string) {
 		close(eof)
 	}()
 
-	console := AccessConsole()
 	for {
 		select {
 		case content := <-newContent:
-			console.Update(content)
+			console.update(content)
 		case <-newBlock:
-			console.New()
+			console.moveOn()
 		case <-eof:
 			return
 		}
